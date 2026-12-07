@@ -121,7 +121,7 @@ async function loadArticles() {
   renderAllArticles();
 }
 
-// Format satirical text: highlight ( ... ), « ... », and !!
+// Format satirical text: highlight ( ... ), « ... », !! and preserve dialogue/Q&A line breaks
 function formatSatiricalText(rawText) {
   if (!rawText) return '';
   let safe = rawText
@@ -135,6 +135,8 @@ function formatSatiricalText(rawText) {
   safe = safe.replace(/«([^»]+)»/g, '<span class="quote-spice">«$1»</span>');
   // Highlight ending exclamation marks
   safe = safe.replace(/(!+)/g, '<span class="punchline-bang">$1</span>');
+  // Preserve intentional line breaks (dialogues, telegrams, Q&A formats)
+  safe = safe.replace(/\r?\n/g, '<br>');
 
   return safe;
 }
@@ -384,29 +386,32 @@ function renderQuoteCanvas(art, para) {
   ctx.font = '800 34px Cairo, sans-serif';
   ctx.fillText(para.headline || para.topic, W / 2, 255);
 
-  // Wrap Paragraph Text cleanly
+  // Wrap Paragraph Text cleanly (preserving explicit line breaks)
   ctx.fillStyle = '#161412';
   ctx.textAlign = 'right';
   const maxWidth = W - 160;
-  const words = para.text.split(' ');
   const lines = [];
-  let currentLine = '';
 
   const fontSize = para.text.length > 620 ? 29 : 33;
   const lineHeight = Math.round(fontSize * 1.65);
   ctx.font = `700 ${fontSize}px Amiri, serif`;
 
-  for (const word of words) {
-    const testLine = currentLine ? `${currentLine} ${word}` : word;
-    const metrics = ctx.measureText(testLine);
-    if (metrics.width > maxWidth && currentLine) {
-      lines.push(currentLine);
-      currentLine = word;
-    } else {
-      currentLine = testLine;
+  const rawBlocks = para.text.split(/\r?\n/);
+  for (const block of rawBlocks) {
+    const words = block.trim().split(' ').filter(Boolean);
+    let currentLine = '';
+    for (const word of words) {
+      const testLine = currentLine ? `${currentLine} ${word}` : word;
+      const metrics = ctx.measureText(testLine);
+      if (metrics.width > maxWidth && currentLine) {
+        lines.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = testLine;
+      }
     }
+    if (currentLine) lines.push(currentLine);
   }
-  if (currentLine) lines.push(currentLine);
 
   let y = 320;
   for (const line of lines.slice(0, 12)) {
